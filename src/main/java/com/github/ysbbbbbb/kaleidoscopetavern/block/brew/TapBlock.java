@@ -18,14 +18,20 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.*;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
@@ -106,16 +112,20 @@ public class TapBlock extends BaseEntityBlock implements SimpleWaterloggedBlock 
         Direction tapFacing = state.getValue(FACING);
         BlockPos sourcePos = pos.relative(tapFacing.getOpposite());
         BlockState sourceState = level.getBlockState(sourcePos);
-        Block sourceBlock = sourceState.getBlock();
 
-        if (!TapBehaviorManager.contains(sourceBlock)) {
+        if (!TapBehaviorManager.contains(sourceState.getBlock())) {
             this.emptyOpen(level, pos, state);
             return;
         }
 
         BlockPos belowPos = pos.below();
         BlockState belowState = level.getBlockState(belowPos);
-        ITapBehavior behavior = TapBehaviorManager.get(sourceBlock);
+        ITapBehavior behavior = TapBehaviorManager.get(sourceState.getBlock());
+
+        // 不太可能触发，但是在判断一次
+        if (behavior == null) {
+            return;
+        }
 
         if (behavior.isMatch(level, player, pos, state, sourceState, belowState)) {
             ParticleOptions particle = behavior.onStartExtract(level, player, pos, state, sourceState, belowState);
@@ -159,7 +169,6 @@ public class TapBlock extends BaseEntityBlock implements SimpleWaterloggedBlock 
         Direction tapFacing = state.getValue(FACING);
         BlockPos sourcePos = pos.relative(tapFacing.getOpposite());
         BlockState sourceState = level.getBlockState(sourcePos);
-        Block sourceBlock = sourceState.getBlock();
 
         // 先正常进行关闭
         level.setBlockAndUpdate(pos, state.setValue(OPEN, false));
@@ -170,13 +179,18 @@ public class TapBlock extends BaseEntityBlock implements SimpleWaterloggedBlock 
             tapEntity.setState(DEFAULT_STATE);
         }
 
-        if (!TapBehaviorManager.contains(sourceBlock)) {
+        if (!TapBehaviorManager.contains(sourceState.getBlock())) {
             return;
         }
 
         BlockPos belowPos = pos.below();
         BlockState belowState = level.getBlockState(belowPos);
-        ITapBehavior behavior = TapBehaviorManager.get(sourceBlock);
+        ITapBehavior behavior = TapBehaviorManager.get(sourceState.getBlock());
+
+        // 不太可能触发，但是在判断一次
+        if (behavior == null) {
+            return;
+        }
         if (behavior.isMatch(level, null, pos, state, sourceState, belowState)) {
             behavior.onEndExtract(level, pos, state, sourceState, belowState);
         }
@@ -200,7 +214,7 @@ public class TapBlock extends BaseEntityBlock implements SimpleWaterloggedBlock 
             return null;
         }
         return createTickerHelper(blockEntityType, ModBlocks.TAP_BE,
-                (levelIn, pos, stateIn, tap) -> tap.tick(levelIn));
+                (levelIn, ignored0, ignored1, tap) -> tap.tick(levelIn));
     }
 
     private boolean isValidConnection(BlockState barrelState, Direction tapFacing) {
@@ -223,11 +237,31 @@ public class TapBlock extends BaseEntityBlock implements SimpleWaterloggedBlock 
     }
 
     @Override
-    protected @NonNull BlockState updateShape(@NonNull BlockState blockState, @NonNull LevelReader levelReader, @NonNull ScheduledTickAccess scheduledTickAccess, @NonNull BlockPos blockPos, @NonNull Direction direction, @NonNull BlockPos blockPos2, @NonNull BlockState blockState2, @NonNull RandomSource randomSource) {
+    public boolean canSurvive(@NotNull BlockState blockState, LevelReader levelReader, BlockPos blockPos) {
+        Direction direction = blockState.getValue(FACING);
+        BlockPos blockPosBase = blockPos.relative(direction.getOpposite());
+        BlockState blockStateBase = levelReader.getBlockState(blockPosBase);
+        return
+                blockStateBase.isFaceSturdy(levelReader, blockPos, direction)
+                        || blockStateBase.getBlock() instanceof AbstractCauldronBlock
+                        || blockStateBase.is(Blocks.DRAGON_WALL_HEAD)
+                        || blockStateBase.is(Blocks.DRAGON_HEAD);
+    }
+
+    @Override
+    protected @NonNull BlockState updateShape(
+            @NonNull BlockState blockState,
+            @NonNull LevelReader levelReader,
+            @NonNull ScheduledTickAccess scheduledTickAccess,
+            @NonNull BlockPos blockPos,
+            @NonNull Direction direction,
+            @NonNull BlockPos neighbourPos,
+            @NonNull BlockState neighbourState,
+            @NonNull RandomSource randomSource) {
         if (blockState.getValue(WATERLOGGED)) {
             scheduledTickAccess.scheduleTick(blockPos, Fluids.WATER, Fluids.WATER.getTickDelay(levelReader));
         }
-        return super.updateShape(blockState, levelReader, scheduledTickAccess, blockPos, direction, blockPos2, blockState2, randomSource);
+        return direction == blockState.getValue(FACING).getOpposite() && !blockState.canSurvive(levelReader, blockPos) ? Blocks.AIR.defaultBlockState() : super.updateShape(blockState, levelReader, scheduledTickAccess, blockPos, direction, neighbourPos, neighbourState, randomSource);
     }
 
     @Override

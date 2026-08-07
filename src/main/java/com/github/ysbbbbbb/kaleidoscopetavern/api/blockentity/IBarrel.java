@@ -182,7 +182,7 @@ public interface IBarrel {
     /**
      * 获取当前酒桶正在使用的酿造配方 ID，如果没有正在使用的配方则返回 null。
      *
-     * @return 当前酿造配方的 ResourceLocation ID，或者 null 如果没有正在使用的配方
+     * @return 当前酿造配方的 Identifier ID，或者 null 如果没有正在使用的配方
      */
     @Nullable Identifier getRecipeId();
 

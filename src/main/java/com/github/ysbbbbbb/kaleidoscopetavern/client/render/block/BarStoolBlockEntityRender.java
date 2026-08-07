@@ -145,7 +145,7 @@ public class BarStoolBlockEntityRender implements BlockEntityRenderer<BarStoolBl
                 this.model,
                 state,
                 poseStack,
-                RenderTypes.entityCutoutNoCull(texture),
+                RenderTypes.entityCutout(texture),
                 blockEntityRenderState.lightCoords,
                 OverlayTexture.NO_OVERLAY,
                 0,

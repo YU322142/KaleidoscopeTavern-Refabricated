@@ -7,66 +7,44 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.block.model.BlockStateModel;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NonNull;
 
 @Environment(EnvType.CLIENT)
 public class ThrownMolotovRenderer extends EntityRenderer<ThrownMolotovEntity, ThrownMolotovEntityRenderState> {
-    private final BlockRenderDispatcher renderer;
+    private final ItemModelResolver itemModelResolver;
 
     public ThrownMolotovRenderer(EntityRendererProvider.Context context) {
         super(context);
-        this.renderer = context.getBlockRenderDispatcher();
+        this.itemModelResolver = context.getItemModelResolver();
     }
 
     @Override
-    public ThrownMolotovEntityRenderState createRenderState() {
+    public @NonNull ThrownMolotovEntityRenderState createRenderState() {
         return new ThrownMolotovEntityRenderState();
     }
 
     @Override
-    public void extractRenderState(ThrownMolotovEntity entity, ThrownMolotovEntityRenderState entityRenderState, float f) {
-        super.extractRenderState(entity, entityRenderState, f);
-        entityRenderState.partialTicks = f;
-        entityRenderState.tickCount = entity.tickCount;
+    public void extractRenderState(@NonNull ThrownMolotovEntity entity, @NonNull ThrownMolotovEntityRenderState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        ItemStack stack = new ItemStack(ModBlocks.MOLOTOV);
+        this.itemModelResolver.updateForTopItem(state.item, stack, ItemDisplayContext.GROUND, entity.level(), null, entity.getId());
     }
 
     @Override
-    public void submit(ThrownMolotovEntityRenderState entityRenderState, @NonNull PoseStack poseStack, @NonNull SubmitNodeCollector submitNodeCollector, @NonNull CameraRenderState cameraRenderState) {
+    public void submit(@NonNull ThrownMolotovEntityRenderState state, @NonNull PoseStack poseStack,
+                       @NonNull SubmitNodeCollector submitNodeCollector, @NonNull CameraRenderState cameraRenderState) {
         poseStack.pushPose();
-        // 缩小方块模型，使其适合投射物大小
-        poseStack.scale(0.5F, 0.5F, 0.5F);
-        poseStack.translate(-0.5, 0, -0.5);
-
-        // 飞行时旋转
-        float rotation = (entityRenderState.tickCount + entityRenderState.partialTicks) * 20.0F;
-        poseStack.translate(0.5, 0.5, 0.5);
-        poseStack.mulPose(Axis.YP.rotationDegrees(rotation));
-        poseStack.mulPose(Axis.XP.rotationDegrees(rotation * 0.7F));
-        poseStack.translate(-0.5, -0.5, -0.5);
-
-        BlockState blockState = ModBlocks.MOLOTOV.defaultBlockState();
-        BlockStateModel blockStateModel = renderer.getBlockModel(blockState);
-        submitNodeCollector.submitBlockModel(
-                poseStack,
-                Sheets.cutoutBlockSheet(),
-                blockStateModel,
-                1.0F,
-                1.0F,
-                1.0F,
-                entityRenderState.lightCoords,
-                OverlayTexture.NO_OVERLAY,
-                0
-        );
+        poseStack.mulPose(Axis.YP.rotationDegrees(state.ageInTicks * 20f));
+        poseStack.scale(0.75f, 0.75f, 0.75f);
+        state.item.submit(poseStack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();
-        super.submit(entityRenderState, poseStack, submitNodeCollector, cameraRenderState);
     }
 }

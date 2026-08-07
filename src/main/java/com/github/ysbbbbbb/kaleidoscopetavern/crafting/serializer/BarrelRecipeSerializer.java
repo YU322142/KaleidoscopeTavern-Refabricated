@@ -24,12 +24,16 @@ public class BarrelRecipeSerializer implements RecipeSerializer<BarrelRecipe> {
     public static final int DEFAULT_UNIT_TIME = 2400;
     public static final int MAX_INGREDIENTS = 4;
 
+    /**
+     * Keep only non-null ingredients. Do not call Ingredient#isEmpty() during codec decode:
+     * tags may still be unbound while datapacks load.
+     */
     private static NonNullList<Ingredient> normalizeIngredients(List<Ingredient> list) {
         NonNullList<Ingredient> nonnull = NonNullList.create();
         int size = Math.min(list.size(), MAX_INGREDIENTS);
         for (int i = 0; i < size; i++) {
             Ingredient ingredient = list.get(i);
-            if (ingredient != null && !ingredient.isEmpty()) {
+            if (ingredient != null) {
                 nonnull.add(ingredient);
             }
         }
@@ -39,7 +43,7 @@ public class BarrelRecipeSerializer implements RecipeSerializer<BarrelRecipe> {
     private static final MapCodec<BarrelRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Ingredient.CODEC.listOf().xmap(
                     BarrelRecipeSerializer::normalizeIngredients,
-                    nonnull -> nonnull.stream().filter(i -> !i.isEmpty()).toList()
+                    nonnull -> nonnull.stream().limit(MAX_INGREDIENTS).toList()
             ).optionalFieldOf("ingredients", NonNullList.create()).forGetter(BarrelRecipe::ingredients),
             BuiltInRegistries.FLUID.byNameCodec().fieldOf("fluid").forGetter(BarrelRecipe::fluid),
             Ingredient.CODEC.fieldOf("carrier").forGetter(BarrelRecipe::carrier),
@@ -53,10 +57,7 @@ public class BarrelRecipeSerializer implements RecipeSerializer<BarrelRecipe> {
             int size = Math.min(MAX_INGREDIENTS, buf.readVarInt());
             NonNullList<Ingredient> ingredients = NonNullList.create();
             for (int i = 0; i < size; i++) {
-                Ingredient ingredient = Ingredient.CONTENTS_STREAM_CODEC.decode(buf);
-                if (!ingredient.isEmpty()) {
-                    ingredients.add(ingredient);
-                }
+                ingredients.add(Ingredient.CONTENTS_STREAM_CODEC.decode(buf));
             }
             Identifier fluidId = buf.readIdentifier();
             Fluid fluid = Objects.requireNonNull(BuiltInRegistries.FLUID.getValue(fluidId));
@@ -68,9 +69,9 @@ public class BarrelRecipeSerializer implements RecipeSerializer<BarrelRecipe> {
 
         @Override
         public void encode(RegistryFriendlyByteBuf buf, BarrelRecipe recipe) {
-            var nonEmpty = recipe.ingredients().stream().filter(i -> !i.isEmpty()).limit(MAX_INGREDIENTS).toList();
-            buf.writeVarInt(nonEmpty.size());
-            for (Ingredient ingredient : nonEmpty) {
+            var ingredients = recipe.ingredients().stream().limit(MAX_INGREDIENTS).toList();
+            buf.writeVarInt(ingredients.size());
+            for (Ingredient ingredient : ingredients) {
                 Ingredient.CONTENTS_STREAM_CODEC.encode(buf, ingredient);
             }
             Identifier fluidId = BuiltInRegistries.FLUID.getKey(recipe.fluid());

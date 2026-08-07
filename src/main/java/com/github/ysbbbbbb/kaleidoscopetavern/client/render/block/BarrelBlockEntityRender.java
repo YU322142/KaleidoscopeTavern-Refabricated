@@ -14,7 +14,6 @@ import com.mojang.math.Axis;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -28,7 +27,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -96,7 +94,7 @@ public class BarrelBlockEntityRender implements BlockEntityRenderer<BarrelBlockE
         poseStack.popPose();
     }
 
-    private void renderFluid(BarrelBlockEntityRenderState barrel, PoseStack poseStack, MultiBufferSource buffer) {
+    private void renderFluid(BarrelBlockEntityRenderState barrel, PoseStack poseStack, SubmitNodeCollector collector) {
         CustomFluidTank fluidTank = barrel.fluidTank;
         int fluidAmount = fluidTank.getFluidAmountMb();
         if (fluidAmount > 0) {
@@ -104,13 +102,9 @@ public class BarrelBlockEntityRender implements BlockEntityRenderer<BarrelBlockE
             poseStack.translate(0, 2, 0);
 
             float percent = fluidAmount / (float) IBarrel.MAX_FLUID_AMOUNT;
-            float y = percent * 0.65f;
+            float y = percent * 0.7f;
             Fluid fluid = fluidTank.getFluid();
-            if (fluid == Fluids.WATER) {
-                RenderUtils.renderWaterFluid(minecraft.level, barrel.blockPos, fluid, poseStack, buffer, barrel.lightCoords, 16, y);
-            }else {
-                RenderUtils.renderFluid(fluid, poseStack, buffer, barrel.lightCoords, 16, y);
-            }
+            RenderUtils.renderFluid(fluid, minecraft.level, barrel.blockPos, poseStack, collector, barrel.lightCoords, 16, y);
             poseStack.popPose();
         }
     }
@@ -149,14 +143,18 @@ public class BarrelBlockEntityRender implements BlockEntityRenderer<BarrelBlockE
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    @Override
     public void submit(@NonNull BarrelBlockEntityRenderState barrel, @NonNull PoseStack poseStack, @NonNull SubmitNodeCollector submitNodeCollector, @NonNull CameraRenderState cameraRenderState) {
         // 本体渲染
         this.renderBody(barrel, poseStack, submitNodeCollector);
         // 开盖后才会渲染下面部分
         if (barrel.isOpen) {
-            MultiBufferSource.BufferSource buffer = minecraft.renderBuffers().bufferSource();
             // 如果有流体，渲染流体
-            this.renderFluid(barrel, poseStack, buffer);
+            this.renderFluid(barrel, poseStack, submitNodeCollector);
             // 渲染物品
             this.renderItems(barrel, poseStack, submitNodeCollector);
         }

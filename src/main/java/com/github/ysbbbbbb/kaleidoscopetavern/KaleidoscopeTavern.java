@@ -12,27 +12,25 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class KaleidoscopeTavern implements ModInitializer {
+	public static final String MOD_ID = "kaleidoscope_tavern";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public static final String MOD_ID = "kaleidoscope_tavern";
-
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-    @Override
-    public void onInitialize() {
-        ConfigRegistry.INSTANCE.register(MOD_ID, ModConfig.Type.COMMON, GeneralConfig.init());
-        CommonRegistry.init();
-        ModEffects.registerEffects();
-        ModDataComponents.register();
-        ModBlocks.registerBlocks();
-        ModItems.registerItems();
-        ModFluids.registerFluids();
-        ModRecipes.registerRecipes();
-        ModEntities.init();
-        ModCreativeTabs.registerTabs();
-        ModSounds.registerSounds();
-        ModParticles.registerParticles();
-
-        if (FabricLoader.getInstance().isModLoaded("jei")) {
-            ModJeiPlugin.syncRecipes();
-        }
-    }
+	@Override
+	public void onInitialize() {
+		ConfigRegistry.INSTANCE.register(MOD_ID, ModConfig.Type.COMMON, GeneralConfig.init());
+		CommonRegistry.init();
+		ModDataComponents.register();
+		ModEffects.registerEffects();
+		ModItems.registerItems();
+		ModFluids.registerFluids();
+		ModBlocks.registerBlocks();
+		ModRecipes.registerRecipes();
+		ModEntities.init();
+		ModCreativeTabs.registerTabs();
+		ModParticles.registerParticles();
+		ModSounds.registerSounds();
+		if (FabricLoader.getInstance().isModLoaded("jei")) {
+			ModJeiPlugin.syncRecipes();
+		}
+	}
 }

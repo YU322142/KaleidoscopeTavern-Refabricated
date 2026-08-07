@@ -4,12 +4,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 
 @Environment(EnvType.CLIENT)
 public class BarCabinetBlockEntityRenderState extends BlockEntityRenderState {
-    public Direction facing;
-    public ItemStack leftItem = ItemStack.EMPTY;
-    public ItemStack rightItem = ItemStack.EMPTY;
-    public boolean isSingle = true;
+    public Direction facing = Direction.NORTH;
+    public boolean single;
+    public BlockState left;
+    public BlockState right;
 }

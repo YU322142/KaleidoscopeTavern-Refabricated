@@ -1,6 +1,8 @@
 package com.github.ysbbbbbb.kaleidoscopetavern.client.render.block;
 
 import com.github.ysbbbbbb.kaleidoscopetavern.KaleidoscopeTavern;
+import com.github.ysbbbbbb.kaleidoscopetavern.block.deco.ChalkboardBlock;
+import com.github.ysbbbbbb.kaleidoscopetavern.block.deco.SandwichBoardBlock;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.deco.ChalkboardBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopetavern.client.model.deco.LargeChalkboardModel;
 import com.github.ysbbbbbb.kaleidoscopetavern.client.model.deco.SmallChalkboardModel;
@@ -10,7 +12,9 @@ import com.mojang.math.Axis;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -41,8 +45,13 @@ public class ChalkboardBlockEntityRender extends TextBlockEntityRender<Chalkboar
 
     @Override
     public void extractRenderState(@NonNull ChalkboardBlockEntity blockEntity, @NonNull ChalkboardBlockEntityRenderState blockEntityRenderState, float f, @NonNull Vec3 vec3, ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay) {
-        super.extractRenderState(blockEntity, blockEntityRenderState, f, vec3, crumblingOverlay);
+        BlockEntityRenderState.extractBase(blockEntity, blockEntityRenderState, crumblingOverlay);
+        blockEntityRenderState.text = blockEntity.getText();
+        blockEntityRenderState.color = blockEntity.getColor();
+        blockEntityRenderState.glowing = blockEntity.isGlowing();
+        blockEntityRenderState.textAlignment = blockEntity.getTextAlignment();
         blockEntityRenderState.large = blockEntity.isLarge();
+        blockEntityRenderState.facing = blockEntity.getBlockState().getValue(ChalkboardBlock.FACING);
     }
 
 
@@ -52,12 +61,12 @@ public class ChalkboardBlockEntityRender extends TextBlockEntityRender<Chalkboar
     }
 
     @Override
-    protected void renderModel(ChalkboardBlockEntityRenderState textBlockRenderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, Direction facing) {
+    protected void renderModel(ChalkboardBlockEntityRenderState textBlockRenderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int direction) {
         poseStack.pushPose();
 
         poseStack.translate(0.5, 1.5, 0.5);
         poseStack.mulPose(Axis.ZN.rotationDegrees(180));
-        poseStack.mulPose(Axis.YN.rotationDegrees(180 - facing.get2DDataValue() * 90));
+        poseStack.mulPose(Axis.YN.rotationDegrees(180 - textBlockRenderState.facing.get2DDataValue() * 90));
 
         if (textBlockRenderState.large) {
             submitNodeCollector.submitModel(large, new SmallChalkboardModel.State(), poseStack, RenderTypes.entitySolid(LARGE_TEXTURE), textBlockRenderState.lightCoords, OverlayTexture.NO_OVERLAY, 0, null);
@@ -68,7 +77,8 @@ public class ChalkboardBlockEntityRender extends TextBlockEntityRender<Chalkboar
     }
 
     @Override
-    protected void renderText(ChalkboardBlockEntityRenderState textBlockRenderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, Direction facing) {
+    protected void renderText(ChalkboardBlockEntityRenderState textBlockRenderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int direction) {
+        Direction facing = textBlockRenderState.facing;
         poseStack.pushPose();
         if (facing == Direction.EAST) {
             poseStack.translate(0.08, 1.535, 0.5);

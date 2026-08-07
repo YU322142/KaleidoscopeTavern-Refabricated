@@ -2,6 +2,7 @@ package com.github.ysbbbbbb.kaleidoscopetavern.block.brew;
 
 import com.github.ysbbbbbb.kaleidoscopetavern.block.properties.PositionType;
 import com.github.ysbbbbbb.kaleidoscopetavern.blockentity.brew.BarCabinetBlockEntity;
+import com.github.ysbbbbbb.kaleidoscopetavern.init.tag.TagMod;
 import com.github.ysbbbbbb.kaleidoscopetavern.item.BottleBlockItem;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -22,7 +23,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -33,10 +37,11 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
-public class BarCabinetBlock extends BaseEntityBlock {
+public class BarCabinetBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
     public static final MapCodec<BarCabinetBlock> CODEC = simpleCodec(BarCabinetBlock::new);
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<PositionType> POSITION = EnumProperty.create("position", PositionType.class);
+    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
     public BarCabinetBlock(Properties properties) {
         super(properties
@@ -47,7 +52,13 @@ public class BarCabinetBlock extends BaseEntityBlock {
                 .ignitedByLava());
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
+                .setValue(WATERLOGGED, false)
                 .setValue(POSITION, PositionType.SINGLE));
+    }
+
+    @Override
+    public @NotNull FluidState getFluidState(BlockState state) {
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
     }
 
     @Override
@@ -70,9 +81,9 @@ public class BarCabinetBlock extends BaseEntityBlock {
 
         if (level.getBlockEntity(pos) instanceof BarCabinetBlockEntity barCabinet
             && this.onClick(barCabinet, player, stack, isLeftSide)) {
-            float pitch = stack.isEmpty() ? level.random.nextFloat() * 0.2F + 0.8F : level.random.nextFloat() * 0.2F + 0.2F;
+            float pitch = stack.isEmpty() ? level.getRandom().nextFloat() * 0.2F + 0.8F : level.getRandom().nextFloat() * 0.2F + 0.2F;
             level.playSound(null, pos, SoundEvents.GLASS_PLACE, SoundSource.BLOCKS,
-                    level.random.nextFloat() * 0.2F + 0.8F, pitch);
+                    level.getRandom().nextFloat() * 0.2F + 0.8F, pitch);
             return InteractionResult.SUCCESS;
         }
 
@@ -94,7 +105,7 @@ public class BarCabinetBlock extends BaseEntityBlock {
                 return false;
             }
             // 异形酒瓶
-            if (bottleBlock.irregular()) {
+            if (stack.is(TagMod.BAR_CABINET_IRREGULAR)) {
                 // 如果已经有酒了，那么不允许放入异形酒瓶
                 if (!leftItem.isEmpty() || !rightItem.isEmpty()) {
                     return false;
@@ -186,6 +197,9 @@ public class BarCabinetBlock extends BaseEntityBlock {
         Direction left = self.getClockWise();
         Direction right = self.getCounterClockWise();
 
+        if (state.getValue(WATERLOGGED)) {
+            scheduledTickAccess.scheduleTick(blockPos, Fluids.WATER, Fluids.WATER.getTickDelay(levelReader));
+        }
         // 如果更新来自左边
         if (direction == left) {
             boolean leftIsCabinet = blockState2.is(this) && blockState2.getValue(FACING) == self;
@@ -236,7 +250,7 @@ public class BarCabinetBlock extends BaseEntityBlock {
         PositionType position = PositionType.SINGLE;
         boolean leftIsCabinet = left.is(this) && left.getValue(FACING) == opposite;
         boolean rightIsCabinet = right.is(this) && right.getValue(FACING) == opposite;
-
+        boolean hasWater = context.getLevel().getFluidState(context.getClickedPos()).getType() == Fluids.WATER;
         // 如果左右两边都是酒柜，自己是中间
         if (leftIsCabinet && rightIsCabinet) {
             position = PositionType.MIDDLE;
@@ -248,12 +262,13 @@ public class BarCabinetBlock extends BaseEntityBlock {
 
         return this.defaultBlockState()
                 .setValue(FACING, opposite)
+                .setValue(WATERLOGGED, hasWater)
                 .setValue(POSITION, position);
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, POSITION);
+        builder.add(FACING, POSITION, WATERLOGGED);
     }
 
     @Override
